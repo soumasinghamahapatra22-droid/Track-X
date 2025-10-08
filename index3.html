@@ -1,0 +1,750 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>TrackX — Next-Gen Mobile Recovery System (Prototype)</title>
+<style>
+  /* ---------- Basic Reset & Fonts ---------- */
+  :root{
+    --bg:#f5f7fb;
+    --card:#ffffff;
+    --muted:#6b7280;
+    --accent:#0A84FF; /* blue accent */
+    --accent-dark:#0664d9;
+    --danger:#ef4444;
+    --glass: rgba(255,255,255,0.85);
+    --shadow: 0 6px 20px rgba(16,24,40,0.08);
+    --radius:10px;
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background: linear-gradient(180deg,#f7f9ff 0%,var(--bg) 100%);
+    color:#111827;
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+    line-height:1.45;
+    padding:28px;
+  }
+
+  /* ---------- Layout ---------- */
+  .container{
+    max-width:1400px;
+    margin:0 auto;
+    display:grid;
+    grid-template-columns: 300px 1fr;
+    gap:24px;
+    align-items:start;
+  }
+
+  /* Sidebar */
+  .sidebar{
+    background:var(--card);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    padding:18px;
+    position:sticky;
+    top:28px;
+    height: calc(100vh - 56px);
+    overflow:auto;
+  }
+  .brand{
+    display:flex;
+    gap:12px;
+    align-items:center;
+    margin-bottom:18px;
+  }
+  .logo{
+    width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent-dark));
+    display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:18px;
+  }
+  .brand h1{font-size:18px}
+  .menu{margin-top:12px;}
+  .menu button{
+    display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;border:0;background:transparent;width:100%;text-align:left;color:#111827;font-weight:600;cursor:pointer;
+  }
+  .menu button:hover{background:#f1f5f9}
+  .menu button.active{background:linear-gradient(90deg, rgba(10,132,255,0.12), rgba(6,100,217,0.06));color:var(--accent)}
+
+  .muted{color:var(--muted);font-size:13px;margin-top:6px}
+
+  /* ---------- Main content cards ---------- */
+  .main{
+    display:flex;flex-direction:column;gap:18px;
+  }
+  .card{
+    background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px;
+  }
+  .row{display:flex;gap:18px}
+  .flex{display:flex;align-items:center;gap:12px}
+
+  /* header */
+  .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .status-chip{
+    display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border-radius:999px;background:#f1f8ff;border:1px solid rgba(10,132,255,0.12);
+    color:var(--accent);font-weight:700;font-size:13px;
+  }
+
+  /* Dashboard stats */
+  .stats{display:flex;gap:12px;margin-top:12px}
+  .stat{
+    padding:14px;border-radius:12px;background:linear-gradient(180deg, rgba(10,132,255,0.05), rgba(255,255,255,0.02));
+    min-width:160px;
+  }
+  .stat h3{font-size:14px;color:var(--muted);font-weight:600}
+  .stat p{font-size:20px;margin-top:6px;font-weight:800;color:#0b1220}
+
+  /* Map card */
+  .map-wrap{height:420px;border-radius:12px;overflow:hidden;position:relative;background:
+    linear-gradient(180deg,#e9f0ff 0%, #f9fbff 100%);border:1px solid rgba(11,20,40,0.03);
+  display:flex;align-items:center;justify-content:center}
+  .map{
+    width:100%;height:100%;position:relative;overflow:hidden;
+    /* simple background pattern to look like a map placeholder */
+    background-image:
+     radial-gradient(circle at 20% 20%, rgba(255,255,255,0.6) 0 2px, transparent 3px),
+     radial-gradient(circle at 70% 30%, rgba(255,255,255,0.6) 0 2px, transparent 3px),
+     linear-gradient(180deg,#e6f0ff 0%, #dbeafe 100%);
+  }
+
+  /* phone & user markers (moving) */
+  .marker{position:absolute;width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;color:#fff}
+  .marker.phone{background:linear-gradient(180deg,#ef4444,#c92a2a);box-shadow:0 6px 16px rgba(239,68,68,0.18)}
+  .marker.user{background:linear-gradient(180deg,#10b981,#0b845b);box-shadow:0 6px 16px rgba(16,185,129,0.12)}
+
+  .map-overlay{position:absolute;left:12px;bottom:12px;background:rgba(255,255,255,0.9);padding:12px;border-radius:10px;box-shadow:var(--shadow);width:360px}
+  .map-overlay h4{font-size:14px;margin-bottom:6px}
+  .map-overlay p{font-size:13px;color:var(--muted);margin-bottom:8px}
+  .btn{background:var(--accent);color:#fff;padding:9px 12px;border-radius:8px;border:0;cursor:pointer;font-weight:700}
+  .btn.ghost{background:transparent;border:1px solid rgba(10,132,255,0.14);color:var(--accent)}
+  .btn.warn{background:var(--danger)}
+
+  /* Radar card */
+  .radar-wrap{display:flex;gap:20px;align-items:center}
+  .radar{
+    width:260px;height:260px;border-radius:50%;background:radial-gradient(circle, rgba(10,132,255,0.04) 40%, rgba(10,132,255,0.02) 70%, transparent 71%);position:relative;display:flex;align-items:center;justify-content:center;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.6);
+  }
+  .radar .ring{position:absolute;border-radius:50%;border:2px solid rgba(10,132,255,0.12);width:100%;height:100%;left:0;top:0;animation:spin 10s linear infinite}
+  @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+  .pulse{position:absolute;border-radius:50%;border:2px solid rgba(10,132,255,0.25);width:80%;height:80%;animation:pulse 1.6s ease-out infinite}
+  @keyframes pulse{
+    0%{transform:scale(0.5);opacity:0.9}
+    70%{transform:scale(1.4);opacity:0.12}
+    100%{transform:scale(1.8);opacity:0}
+  }
+  .radar-center{width:14px;height:14px;border-radius:50%;background:var(--accent);box-shadow:0 6px 18px rgba(10,132,255,0.18);z-index:6}
+
+  .nearby-list{flex:1}
+  .nearby-item{display:flex;justify-content:space-between;align-items:center;padding:10px;border-radius:8px;margin-bottom:8px;background:rgba(15,23,42,0.02)}
+  .nearby-item strong{font-size:14px}
+  .nearby-item small{color:var(--muted);font-size:12px}
+
+  /* Lost modal */
+  .modal-backdrop{position:fixed;left:0;top:0;width:100%;height:100%;background:rgba(4,6,12,0.45);display:none;align-items:center;justify-content:center;z-index:1000}
+  .modal{background:var(--card);width:520px;padding:20px;border-radius:12px;box-shadow:0 20px 50px rgba(2,6,23,0.3)}
+  .modal h3{margin-bottom:8px}
+  .modal p{color:var(--muted);margin-bottom:14px}
+  .modal .actions{display:flex;gap:10px;justify-content:flex-end}
+
+  /* Notification toast */
+  .toast{
+    position:fixed;right:28px;bottom:28px;background:linear-gradient(90deg,#fff,#f7fbff);padding:12px 16px;border-radius:10px;box-shadow:var(--shadow);display:none;z-index:1100;
+    display:flex;gap:12px;align-items:center;border-left:4px solid var(--accent)
+  }
+
+  /* Footer */
+  footer{margin-top:18px;color:var(--muted);font-size:13px;text-align:center;}
+
+  /* Keep map container on base layer so other UI remains clickable */
+  #googleMap { z-index: 1; position: relative; }
+
+  /* Ensure sidebar and topbars sit above map when necessary */
+  aside, .topbar, .menu { z-index: 50; position: relative; }
+
+  /* Responsive (single column) */
+  @media (max-width:980px){
+    .container{grid-template-columns:1fr}
+    .sidebar{position:relative;height:auto}
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- SIDEBAR -->
+  <aside class="sidebar card">
+    <div class="brand">
+      <div class="logo">TX</div>
+      <div>
+        <h1>TrackX</h1>
+        <div class="muted">Next-gen mobile recovery</div>
+      </div>
+    </div>
+
+    <div class="menu" role="navigation" aria-label="Main menu">
+      <button class="active" data-view="dashboard">🏠 Dashboard</button>
+      <button data-view="map">📍 Map Tracking</button>
+      <button data-view="smart">📡 Smart Tag</button>
+      <button data-view="lost">🔒 Lost Mode</button>
+      <button data-view="settings">⚙️ Settings</button>
+    </div>
+
+    <hr style="margin:14px 0;border:none;border-top:1px solid rgba(11,20,40,0.04)">
+
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div style="font-weight:700">Device status</div>
+          <div class="muted">TrackX-enabled phone</div>
+        </div>
+        <div id="onlineChip" class="status-chip">Online</div>
+      </div>
+
+      <div style="margin-top:12px">
+        <div style="font-size:13px;color:var(--muted)">Last sync</div>
+        <div style="font-weight:800">5 minutes ago</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <!-- DASHBOARD VIEW -->
+    <section id="view-dashboard" class="card view">
+      <div class="topbar">
+        <div>
+          <h2 style="margin-bottom:6px">Dashboard</h2>
+          <div class="muted">Overview — Track, scan, and recover devices</div>
+        </div>
+        <div class="flex">
+          <label style="font-size:13px;color:var(--muted);margin-right:8px">Online</label>
+          <input id="toggle-online" type="checkbox" checked />
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="stat">
+          <h3>Device status</h3>
+          <p id="deviceStatus">Online</p>
+        </div>
+        <div class="stat">
+          <h3>Last seen</h3>
+          <p id="lastSeen">Near City Mall</p>
+        </div>
+        <div class="stat">
+          <h3>Nearby tags</h3>
+          <p id="nearbyCount">2 detected</p>
+        </div>
+      </div>
+
+      <div style="margin-top:16px" class="row">
+        <div style="flex:1" class="card map-wrap">
+          <div class="map" id="mapArea">
+            <!-- simulated markers (positioned by JS) -->
+            <div class="marker phone" id="phoneMarker" title="Phone">📱</div>
+            <div class="marker user" id="userMarker" title="You" style="left:20px;top:60%;">👤</div>
+
+            <div class="map-overlay">
+              <h4>Last seen: <span id="lastSeenText">City Mall — 14 mins ago</span></h4>
+              <p>Approximate area — when phone is offline, TrackX uses nearby devices & tags to estimate location.</p>
+              <div style="display:flex;gap:8px">
+                <button class="btn" id="btnTrackNow">Track Now</button>
+                <button class="btn ghost" id="btnNavigate">Navigate</button>
+                <button class="btn ghost" id="btnReport">Report</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div style="width:360px" class="card">
+          <h3 style="margin-bottom:8px">Smart Tag Summary</h3>
+          <div class="muted" style="margin-bottom:10px">Nearby devices discovered through low-energy signals</div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <div class="nearby-item">
+              <div><strong>TrackX-Tag #112</strong><br><small>~5 m away</small></div>
+              <button class="btn ghost" data-device="112">Connect</button>
+            </div>
+            <div class="nearby-item">
+              <div><strong>TrackX-Tag #342</strong><br><small>~12 m away</small></div>
+              <button class="btn ghost" data-device="342">Connect</button>
+            </div>
+            <div style="margin-top:8px" class="muted">Tip: Smart Tag scanning continues in background when app is open.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MAP VIEW -->
+    <section id="view-map" class="card view" style="display:none">
+      <div class="topbar">
+        <div>
+          <h2 style="margin-bottom:6px">Map Tracking</h2>
+          <div class="muted">Live Google Map — animated marker demonstrates location updates</div>
+        </div>
+        <div>
+          <button class="btn" id="btnBackFromMap">Back</button>
+        </div>
+      </div>
+
+      <div class="map-wrap" style="height:520px">
+        <div id="googleMap" style="width:100%;height:100%;border-radius:12px"></div>
+      </div>
+
+      <div style="margin-top:12px" class="card">
+        <h3>Map Events</h3>
+        <p class="muted">Click <strong>Start Tracking</strong> to animate the phone marker along a simulated path near Heritage Institute of Technology, Kolkata.</p>
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button class="btn" id="btnStartPath">Start Tracking</button>
+          <button class="btn ghost" id="btnStopPath">Stop</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SMART TAG VIEW -->
+    <section id="view-smart" class="card view" style="display:none">
+      <div class="topbar">
+        <div>
+          <h2 style="margin-bottom:6px">Smart Tag Scanner</h2>
+          <div class="muted">Scan for low-energy signals from tags & nearby devices</div>
+        </div>
+        <div>
+          <button class="btn" id="btnBackFromSmart">Back</button>
+        </div>
+      </div>
+
+      <div style="margin-top:12px" class="radar-wrap">
+        <div class="radar">
+          <div class="ring"></div>
+          <div class="pulse"></div>
+          <div class="radar-center"></div>
+        </div>
+
+        <div class="nearby-list">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+            <div>
+              <div style="font-weight:800">Scanning…</div>
+              <div class="muted">Status: active</div>
+            </div>
+            <div>
+              <button class="btn" id="btnPauseScan">Pause</button>
+            </div>
+          </div>
+
+          <div class="nearby-item">
+            <div><strong>TrackX-Tag #112</strong><br><small>5 m • Signal: strong</small></div>
+            <button class="btn ghost" data-device="112">Details</button>
+          </div>
+
+          <div class="nearby-item">
+            <div><strong>Unknown (Phone)</strong><br><small>12 m • Signal: medium</small></div>
+            <button class="btn" data-action="notify">Notify Me</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LOST MODE VIEW -->
+    <section id="view-lost" class="card view" style="display:none">
+      <div class="topbar">
+        <div>
+          <h2 style="margin-bottom:6px">Lost Mode</h2>
+          <div class="muted">Activate remote protections & recovery actions</div>
+        </div>
+        <div>
+          <button class="btn" id="btnBackFromLost">Back</button>
+        </div>
+      </div>
+
+      <div style="margin-top:12px">
+        <div class="card">
+          <h3>Activate Lost Mode</h3>
+          <p class="muted">When activated, TrackX will attempt to lock the device remotely and notify you when a nearby TrackX device reports its position.</p>
+          <div style="display:flex;gap:8px;margin-top:12px">
+            <button class="btn" id="btnActivateLost">Mark as Lost</button>
+            <button class="btn ghost" id="btnPreviewLock">Preview Lock</button>
+            <button class="btn warn" id="btnErase">Erase Device</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETTINGS VIEW -->
+    <section id="view-settings" class="card view" style="display:none">
+      <div class="topbar">
+        <div>
+          <h2 style="margin-bottom:6px">Settings</h2>
+          <div class="muted">Manage devices, privacy & scanning</div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <div style="font-weight:800">Smart Tag Scanning</div>
+              <div class="muted">Allow background scanning for nearby TrackX-enabled devices</div>
+            </div>
+            <div>
+              <input id="scanToggle" type="checkbox" checked />
+            </div>
+          </div>
+
+          <hr style="margin:12px 0;border:none;border-top:1px solid rgba(11,20,40,0.04)">
+
+          <div>
+            <div style="font-weight:700">Devices</div>
+            <div class="muted" style="margin-top:8px">Manage devices linked to this account</div>
+            <ul style="margin-top:10px">
+              <li>My Phone — Online</li>
+              <li>TrackX-Tag #112 — Nearby</li>
+              <li>TrackX-Tag #342 — Nearby</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="muted">
+      <div>TrackX prototype — Made by Souma,Bidish,Shihab</div>
+    </footer>
+  </main>
+</div>
+
+<!-- Modal & Toast -->
+<div id="modal" class="modal-backdrop">
+  <div class="modal">
+    <h3>Lost Mode — Confirm Actions</h3>
+    <p id="modalText">Are you sure you want to mark your device as lost? Remote lock and messaging options will be available.</p>
+    <div class="actions" style="margin-top:12px;display:flex;justify-content:space-between;align-items:center">
+      <div>
+        <label style="font-size:13px;color:var(--muted)">Send message to finder</label>
+        <input id="finderMessage" style="margin-left:8px;padding:8px;border-radius:8px;border:1px solid #e6eefb;width:320px" placeholder="If found, please contact +91-XXXXXXXX" />
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn ghost" id="modalCancel">Cancel</button>
+        <button class="btn warn" id="modalConfirm">Activate Lost Mode</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast">
+  <div style="font-weight:800">Notification</div>
+  <div id="toastText" style="color:var(--muted)">Phone detected nearby — 12 m away</div>
+  <button class="btn ghost" style="margin-left:12px" id="toastShow">Show</button>
+</div>
+
+<script>
+  /* ---------- Simple view switching ---------- */
+  const menuButtons = document.querySelectorAll('.menu button');
+  const views = {
+    dashboard: document.getElementById('view-dashboard'),
+    map: document.getElementById('view-map'),
+    smart: document.getElementById('view-smart'),
+    lost: document.getElementById('view-lost'),
+    settings: document.getElementById('view-settings')
+  };
+
+  function showView(name){
+    Object.values(views).forEach(v => v.style.display = 'none');
+    views[name].style.display = '';
+    menuButtons.forEach(btn => btn.classList.toggle('active', btn.dataset.view === name));
+
+    // If switching to map, ensure Google Map resizes and centers correctly (if loaded)
+    if(name === 'map' && typeof google !== 'undefined' && window.gmap) {
+      // Ensure map resizes and recenters on the phone marker
+      try {
+        google.maps.event.trigger(window.gmap, 'resize');
+        if(window.phoneMarker && window.phoneMarker.getPosition) {
+          window.gmap.setCenter(window.phoneMarker.getPosition());
+        }
+      } catch(e) {
+        // ignore if maps not ready yet
+        // console.log('map resize error', e);
+      }
+    }
+  }
+
+  menuButtons.forEach(btn =>{
+    btn.addEventListener('click', ()=> showView(btn.dataset.view));
+  });
+
+  // back buttons
+  document.getElementById('btnBackFromMap').addEventListener('click', ()=> showView('dashboard'));
+  document.getElementById('btnBackFromSmart').addEventListener('click', ()=> showView('dashboard'));
+  document.getElementById('btnBackFromLost').addEventListener('click', ()=> showView('dashboard'));
+
+  /* ---------- Online/offline toggle ---------- */
+  const toggleOnline = document.getElementById('toggle-online');
+  const onlineChip = document.getElementById('onlineChip');
+  const deviceStatus = document.getElementById('deviceStatus');
+
+  function updateOnlineDisplay(){
+    const on = toggleOnline.checked;
+    onlineChip.textContent = on ? 'Online' : 'Offline';
+    deviceStatus.textContent = on ? 'Online' : 'Offline';
+    onlineChip.style.background = on ? '#f1f8ff' : '#fff0f0';
+    onlineChip.style.color = on ? 'var(--accent)' : 'var(--danger)';
+  }
+  toggleOnline.addEventListener('change', updateOnlineDisplay);
+  updateOnlineDisplay();
+
+  /* ---------- Map path simulation (moving marker) ----------
+     This code is adapted to work with two modes:
+       1) Browser DOM simulated markers (original behavior) if Google Maps isn't loaded.
+       2) Google Maps markers (when map is loaded) — phoneMarker becomes a google.maps.Marker.
+     The Start/Stop controls remain the same.
+  */
+  // DOM elements (original)
+  const map = document.getElementById('mapView') || document.getElementById('mapArea');
+  const mapPhone = document.getElementById('mapPhone');        // exists only in original DOM map location
+  const phoneMarker = document.getElementById('phoneMarker');  // small circular DOM marker on dashboard mini-map
+
+  // example path — array of {left,top} percent positions (for DOM simulation)
+  const path = [
+    {left:10, top:60},
+    {left:25, top:52},
+    {left:40, top:48},
+    {left:56, top:44},
+    {left:72, top:50},
+    {left:84, top:58},
+    {left:90, top:66}
+  ];
+  let pathIndex = 0;
+  let pathTimer = null;
+
+  // Google Maps mode variables (will be set when initMap runs)
+  window.gmap = null;
+  window.phoneMarker = null; // google.maps.Marker instance (if maps loaded)
+  let gPathCoords = [
+    { lat: 22.5010, lng: 88.3704 },
+    { lat: 22.5015, lng: 88.3709 },
+    { lat: 22.5018, lng: 88.3713 },
+    { lat: 22.5020, lng: 88.3709 },
+    { lat: 22.5016, lng: 88.3705 }
+  ];
+  let gPathIndex = 0;
+  let gPathTimer = null;
+
+  function positionElement(el, coords){
+    if(!el) return;
+    el.style.left = coords.left + '%';
+    el.style.top = coords.top + '%';
+    el.style.transform = 'translate(-50%,-50%)';
+  }
+
+  // Start animation (smart: use Google Maps animation if available, else DOM)
+  function startPathAnimation(){
+    stopPathAnimation(); // ensure no duplicate timers
+    // If google maps is ready and phoneMarker is a google marker, animate on map
+    if(window.gmap && window.phoneMarker && window.phoneMarker.setPosition){
+      // animate map marker along gPathCoords
+      gPathIndex = 0;
+      gPathTimer = setInterval(()=> {
+        const pos = gPathCoords[gPathIndex];
+        const latLng = new google.maps.LatLng(pos.lat, pos.lng);
+        window.phoneMarker.setPosition(latLng);
+        try { window.gmap.panTo(latLng); } catch(e){/*ignore*/ }
+        gPathIndex++;
+        if(gPathIndex >= gPathCoords.length) gPathIndex = 0;
+      }, 1000);
+    } else {
+      // fallback to DOM animation (for the small inline map area)
+      pathIndex = 0;
+      pathTimer = setInterval(()=>{
+        positionElement(mapPhone, path[pathIndex]);
+        positionElement(phoneMarker, path[pathIndex]);
+        pathIndex++;
+        if(pathIndex >= path.length) pathIndex = 0; // loop
+      }, 700);
+    }
+  }
+
+  function stopPathAnimation(){
+    if(pathTimer){ clearInterval(pathTimer); pathTimer = null; }
+    if(gPathTimer){ clearInterval(gPathTimer); gPathTimer = null; }
+  }
+
+  // start/stop button hookups (IDs exist in the DOM)
+  const btnStart = document.getElementById('btnStartPath');
+  const btnStop = document.getElementById('btnStopPath');
+  if(btnStart) btnStart.addEventListener('click', startPathAnimation);
+  if(btnStop) btnStop.addEventListener('click', stopPathAnimation);
+
+  // Track Now button triggers the map view and quick simulation
+  const btnTrackNow = document.getElementById('btnTrackNow');
+  if(btnTrackNow){
+    btnTrackNow.addEventListener('click', ()=>{
+      showView('map');
+      // small delay to allow view switch; if google maps ready, ensure resize is triggered to avoid click blocking
+      setTimeout(()=> {
+        // If map exists, trigger resize and then start map-based animation, else start DOM animation
+        if(typeof google !== 'undefined' && window.gmap) {
+          try {
+            google.maps.event.trigger(window.gmap, 'resize');
+            if(window.phoneMarker && window.phoneMarker.getPosition) {
+              window.gmap.setCenter(window.phoneMarker.getPosition());
+            }
+          } catch(e){}
+        }
+        startPathAnimation();
+      }, 200);
+      // small notification after short delay
+      setTimeout(()=> showToast('Tracking started — approximate location updates shown.'), 800);
+    });
+  }
+
+  // quick placeholders for other controls
+  document.getElementById('btnNavigate').addEventListener('click', ()=> showToast('Open navigation app (simulated)'));
+  document.getElementById('btnReport').addEventListener('click', ()=> showToast('Report sent to TrackX support'));
+
+  /* ---------- Smart Tag interactions ---------- */
+  document.querySelectorAll('[data-device]').forEach(btn => {
+    btn.addEventListener('click', (e)=>{
+      const id = e.currentTarget.dataset.device;
+      showToast('Connecting to tag #' + id);
+    });
+  });
+
+  document.querySelectorAll('[data-action="notify"]').forEach(btn=>{
+    btn.addEventListener('click', ()=> showToast('Will notify you when this device is close.'));
+  });
+
+  /* ---------- Lost Mode modal ---------- */
+  const modal = document.getElementById('modal');
+  document.getElementById('btnActivateLost').addEventListener('click', ()=> {
+    modal.style.display = 'flex';
+    document.getElementById('modalText').textContent = 'Confirm Lost Mode activation: remote lock and messaging will be attempted.';
+  });
+  document.getElementById('modalCancel').addEventListener('click', ()=> modal.style.display = 'none');
+  document.getElementById('modalConfirm').addEventListener('click', ()=>{
+    modal.style.display = 'none';
+    showToast('Lost Mode activated — remote lock requested. We will notify you when device is found.');
+    // simulate last seen update
+    document.getElementById('lastSeenText').textContent = 'Marked as lost — monitoring for signals';
+    document.getElementById('lastSeen').textContent = 'Marked lost';
+  });
+
+  /* ---------- Notification / toast ---------- */
+  const toast = document.getElementById('toast');
+  const toastText = document.getElementById('toastText');
+  const toastShow = document.getElementById('toastShow');
+
+  function showToast(text, timeout = 4500){
+    toastText.textContent = text;
+    toast.style.display = 'flex';
+    clearTimeout(toast._t);
+    toast._t = setTimeout(()=> { toast.style.display = 'none'; }, timeout);
+  }
+  toastShow.addEventListener('click', ()=> {
+    showView('map');
+    startPathAnimation();
+  });
+
+  /* quick notification example triggered by connecting to simulated device */
+  // simulate periodic detection of phone nearby (for demo)
+  setInterval(()=> {
+    // randomly show a notification sometimes if online
+    if(toggleOnline.checked && Math.random() < 0.08){
+      showToast('Phone detected nearby — ~12 m away');
+    }
+  }, 4500);
+
+  /* ---------- small UI niceties ---------- */
+  document.getElementById('btnErase').addEventListener('click', ()=> {
+    if(confirm('This will ERASE all data on device (simulated). Are you sure?')) {
+      showToast('Erase command sent. (Simulation)');
+      document.getElementById('deviceStatus').textContent = 'Erased';
+    }
+  });
+
+  document.getElementById('btnPreviewLock').addEventListener('click', ()=> showToast('Device locked (preview)'));
+  document.getElementById('btnPauseScan').addEventListener('click', ()=> {
+    const b = document.getElementById('btnPauseScan');
+    if(b.textContent.trim() === 'Pause'){ b.textContent = 'Resume'; showToast('Scanning paused'); } else { b.textContent = 'Pause'; showToast('Scanning resumed'); }
+  });
+
+  // clicking on sidebar menu sets active
+  document.querySelectorAll('.menu button').forEach(b=>{
+    b.addEventListener('click', ()=> {
+      document.querySelectorAll('.menu button').forEach(x=>x.classList.remove('active'));
+      b.classList.add('active')
+    })
+  });
+
+  // ensure markers start positioned (DOM fallback)
+  if(mapPhone) positionElement(mapPhone, path[0]);
+  if(phoneMarker) positionElement(phoneMarker, path[0]);
+
+  // small accessibility: keyboard shortcuts for switching view (1..5)
+  window.addEventListener('keydown', (e)=>{
+    if(e.key === '1') showView('dashboard');
+    if(e.key === '2') showView('map');
+    if(e.key === '3') showView('smart');
+    if(e.key === '4') showView('lost');
+    if(e.key === '5') showView('settings');
+  });
+</script>
+
+<!-- ---------------- Google Maps: initMap defined here, API loaded at bottom ---------------- -->
+<script>
+  // initMap is defined globally so the API can call it via callback=initMap
+  function initMap() {
+    // create and expose gmap and google-mode phoneMarker so other code can use them
+    const heritage = { lat: 22.5010, lng: 88.3704 }; // Heritage Institute of Technology, Kolkata
+
+    // create map
+    window.gmap = new google.maps.Map(document.getElementById("googleMap"), {
+      zoom: 16,
+      center: heritage,
+      mapId: "" // optional: your custom mapId if you have one
+    });
+
+    // phone marker (google.maps.Marker)
+    window.phoneMarker = new google.maps.Marker({
+      position: heritage,
+      map: window.gmap,
+      title: "Tracked Phone (📱)",
+      icon: {
+        url: "https://maps.google.com/mapfiles/ms/icons/red-dot.png"
+      }
+    });
+
+    // user marker
+    window.userMarker = new google.maps.Marker({
+      position: { lat: 22.5025, lng: 88.3720 },
+      map: window.gmap,
+      title: "You (👤)",
+      icon: {
+        url: "https://maps.google.com/mapfiles/ms/icons/green-dot.png"
+      }
+    });
+
+    // info window
+    const info = new google.maps.InfoWindow({
+      content: "<strong>Heritage Institute of Technology</strong><br>Tracking active..."
+    });
+    info.open(window.gmap, window.phoneMarker);
+
+    // If the view is currently visible, ensure the map is properly centered/resized
+    try {
+      google.maps.event.trigger(window.gmap, 'resize');
+      window.gmap.setCenter(window.phoneMarker.getPosition());
+    } catch (e) {
+      // ignore
+    }
+
+    // When the user navigates to Map view, showView triggers a resize/pan; that code checks window.gmap
+  }
+</script>
+
+<!-- Load Google Maps API (kept at the very bottom to avoid interfering with other event listeners) -->
+<script async
+  src="https://maps.googleapis.com/maps/api/js?key=AIzaSyDL_zIR9Qc7fRk7dOq5wui1UXrQbDYB5Ik&callback=initMap">
+</script>
+
+</body>
+</html>
